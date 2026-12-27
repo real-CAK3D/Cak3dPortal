@@ -199,6 +199,9 @@ $('ar').onclick = () => void startAR();
 // A tap on a button should never also count as a tap on the room.
 for (const e of [$('bar'), $('top'), card]) e.addEventListener('beforexrselect', x => x.preventDefault());
 
+// Cards sit just above the buttons, however many rows those take.
+new ResizeObserver(() => ui.style.setProperty('--bar', $('bar').offsetHeight + 'px')).observe($('bar'));
+
 const go = $<HTMLButtonElement>('ar');
 void (async () => {
   src = await load(); vault = new Vault(r, src.model, world.sky); vault.place(spot); label();

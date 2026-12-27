@@ -23,7 +23,7 @@ button.main:not(:disabled) { background: #ffb765; color: #1c1105; border-color: 
 #tags { position: absolute; inset: 0; overflow: hidden; }
 .tag { position: absolute; left: 0; top: 0; white-space: nowrap; font-size: 12px; line-height: 16px; color: #dfe6ee; text-shadow: 0 0 3px #000, 0 0 6px #000, 0 1px 2px #000; will-change: transform; }
 .tag.sun { font-size: 14px; font-weight: 700; color: #fff; }
-#card { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(80px + env(safe-area-inset-bottom)); width: min(440px, calc(100% - 24px)); max-height: min(40vh, 380px); display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; border-radius: 12px; background: #0a0e14eb; border: 1px solid #ffffff24; }
+#card { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(var(--bar, 76px) + 4px); width: min(440px, calc(100% - 24px)); max-height: min(40vh, 380px); display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; border-radius: 12px; background: #0a0e14eb; border: 1px solid #ffffff24; }
 #card h2 { font-size: 20px; line-height: 1.25; padding-right: 44px; overflow-wrap: anywhere; }
 #facts { font-size: 13px; color: #b9c3ce; }
 #body { overflow-y: auto; min-height: 0; overscroll-behavior: contain; touch-action: pan-y; font-size: 15px; }
@@ -33,6 +33,7 @@ button.main:not(:disabled) { background: #ffb765; color: #1c1105; border-color: 
 #acts { display: flex; gap: 8px; padding-top: 6px; }
 #acts a { display: grid; place-items: center; min-height: 48px; padding: 0 16px; border: 1px solid #ffffff2e; border-radius: 10px; color: #eef2f6; font-weight: 600; text-decoration: none; }
 #shut { position: absolute; top: 4px; right: 4px; width: 48px; padding: 0; background: none; border: 0; font-size: 24px; }
-@media (max-height: 520px) { #card { left: auto; right: 12px; transform: none; bottom: 76px; max-height: calc(100vh - 150px); } }
+@media (max-height: 520px) { #card { left: auto; right: 12px; transform: none; max-height: calc(100vh - var(--bar, 76px) - 76px); } }
+@media (max-width: 440px) { #bar { gap: 6px; } #bar button { padding: 0 11px; font-size: 15px; } }
 [data-mode=home] :is(#bar, #hint, #top, #tags), :not([data-mode=home]) > #home, [data-mode=ar] #walk, [data-mode=screen] #move { display: none; }
 [data-mode=ar] { pointer-events: auto !important; touch-action: none; }
