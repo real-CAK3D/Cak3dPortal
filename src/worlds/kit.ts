@@ -14,6 +14,9 @@ export abstract class Realm {
   abstract update(t: number, dt: number, eye: THREE.Vector3): void;
   /** A tap, as a ray from the doorway's point of view. */
   abstract tap(ray: THREE.Ray, t: number): void;
+  /** A second button, for worlds that have one. */
+  get more(): string { return ''; }
+  act2(_t: number): string { return ''; }
   /** The world's own button. Returns what to say. */
   abstract act(t: number): string;
 }

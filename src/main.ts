@@ -7,6 +7,7 @@ import { Reef } from './worlds/reef';
 import { City } from './worlds/city';
 import { Cave } from './worlds/cave';
 import { Forest } from './worlds/forest';
+import { Gallery } from './worlds/gallery';
 import { World } from './world';
 import { Vault } from './vault';
 import { load, type Source } from './notes';
@@ -39,9 +40,10 @@ function save() { try { localStorage.setItem('portal', JSON.stringify(set)); } c
 const WORLDS: Record<string, { name: string; about: string; tint: string; make: () => Realm }> = {
   space: { name: 'Vault', about: 'Notes as a solar system', tint: '#ffa956', make: () => new Space(sound, world, vault) },
   reef: { name: 'Reef', about: 'Fish, coral and a passing whale', tint: '#35d0d6', make: () => new Reef(sound) },
-  city: { name: 'Rooftop', about: 'A city at night in the rain', tint: '#ff3d86', make: () => new City(sound) },
+  city: { name: 'Rooftop', about: 'A city tonight, and in 2126', tint: '#ff3d86', make: () => new City(sound) },
   cave: { name: 'Crystal cave', about: 'Every crystal is a note', tint: '#a778ff', make: () => new Cave(sound) },
   forest: { name: 'Winter forest', about: 'Snow, a fire, northern lights', tint: '#6fe0a0', make: () => new Forest(sound) },
+  gallery: { name: 'Gallery', about: 'A living wall and the CAK3D sign', tint: '#c9dbe8', make: () => new Gallery(sound) },
 };
 if (!WORLDS[set.first]) set.first = 'space';
 const realms = new Map<string, Realm>(), realm = (id: string) => { let w = realms.get(id); if (!w) realms.set(id, w = WORLDS[id].make()); return w; };
@@ -112,9 +114,9 @@ function touch(ray: THREE.Ray) {
 /** Buttons say what they will do next, for the world you are in or the door you face. */
 let labelled = '';
 function label() {
-  if (!vault) return; const at = inside ?? near, mine = at?.id === 'space' || (vault.out && inHand()), hand = inHand(), f = [at?.id, at?.realm.action, inside?.id, vault.out, vault.reach > 1, hand, placing].join(); if (f === labelled) return; labelled = f;
-  $('size').textContent = vault.reach > 1 ? 'Shrink' : 'Full size'; $('out').textContent = vault.out ? 'Put back' : inside ? 'Take with me' : 'Take out'; $('act').textContent = at?.realm.action ?? '';
-  $('act').hidden = !at || !!placing; $('out').hidden = !mine || !!placing; for (const id of ['size', 'grab']) $(id).hidden = !hand || !!placing; $('peek').hidden = !inside;
+  if (!vault) return; const at = inside ?? near, mine = at?.id === 'space' || (vault.out && inHand()), hand = inHand(), f = [at?.id, at?.realm.action, at?.realm.more, inside?.id, vault.out, vault.reach > 1, hand, placing].join(); if (f === labelled) return; labelled = f;
+  $('size').textContent = vault.reach > 1 ? 'Shrink' : 'Full size'; $('out').textContent = vault.out ? 'Put back' : inside ? 'Take with me' : 'Take out'; $('act').textContent = at?.realm.action ?? ''; $('more').textContent = at?.realm.more ?? '';
+  $('act').hidden = !at || !!placing; $('more').hidden = !at?.realm.more || !!placing; $('out').hidden = !mine || !!placing; for (const id of ['size', 'grab']) $(id).hidden = !hand || !!placing; $('peek').hidden = !inside;
 }
 
 // ---- Names beside things that are big enough to matter. ----
@@ -191,7 +193,7 @@ function arFrame(f: XRFrame) {
 
 // ---- On-screen version ----
 const HOME = new THREE.Matrix4().makeRotationY(-.12).setPosition(.1, 0, -1.2);
-const stand = (x: number, z: number, a: number) => new THREE.Matrix4().makeRotationY(a).setPosition(x, 0, z), SLOTS = [HOME, stand(1.75, -1.35, -.55), stand(-1.35, -2.6, .3), stand(2.75, .55, -1.3), stand(-2.7, 1.3, 1.25)];
+const stand = (x: number, z: number, a: number) => new THREE.Matrix4().makeRotationY(a).setPosition(x, 0, z), SLOTS = [HOME, stand(1.75, -1.35, -.55), stand(-1.35, -2.6, .3), stand(2.75, .55, -1.3), stand(-2.7, 1.3, 1.25), stand(1.9, 3.35, -2.6)];
 function dropAt(y: THREE.Ray) {
   const k = y.direction.y < -.02 ? -y.origin.y / y.direction.y : 99, p = y.at(k, new THREE.Vector3()); if (k > 12 || Math.abs(p.x) > 3.5 || Math.abs(p.z) > 4) { sayFor('Tap an open spot on the floor.', 4); return; } if (Math.hypot(p.x - eye.x, p.z - eye.z) < .9) { sayFor('A bit farther away.', 3); return; }
   if (gates.some(g => g.id !== placing && Math.hypot(p.x - g.spot.elements[12], p.z - g.spot.elements[14]) < .9)) { sayFor('Too close to another door.', 3); return; }
@@ -238,7 +240,7 @@ function sheet(which: typeof opened) {
   if (which === 'doors') {
     const start = (id: string) => { sheet(null); placing = id; label(); if (mode === 'screen') say('Tap the floor where the door should go.'); };
     rows.replaceChildren(...Object.entries(WORLDS).map(([id, w]) => { const g = gate(id), gone = !g || g.closing; return row(w.name, inside === g && g ? 'You are here' : w.about, ...(inside ? [] : gone ? [btn('Add', () => start(id))] : [btn('Move', () => start(id)), btn('Remove', () => { g.closing = true; sound.rush(.2, .9); sheet('doors'); })])); }));
-    if (inside) rows.append(el('p', 'Step back into your room to change the doors.')); else if (gates.length && gates.length < 5) rows.append(btn('Open all five', () => { sheet(null); placing = null; openAll(); }));
+    if (inside) rows.append(el('p', 'Step back into your room to change the doors.')); else if (gates.length && gates.length < Object.keys(WORLDS).length) rows.append(btn('Open them all', () => { sheet(null); placing = null; openAll(); }));
     return;
   }
   const slide = (k: 'volume' | 'speed', max: number, word: string) => { const i = document.createElement('input'); i.type = 'range'; i.min = '0'; i.max = String(max); i.step = '.05'; i.value = String(set[k]); i.setAttribute('aria-label', word); i.oninput = () => { set[k] = +i.value; save(); }; return i; }, pick = (k: 'frame' | 'detail', list: [string, string][]) => list.map(([v, t]) => btn(t, () => { set[k] = v; if (k === 'detail') slow = 0; save(); sheet('set'); }, set[k] === v)), flip = (k: 'visitors' | 'names') => [btn('On', () => { set[k] = true; save(); sheet('set'); }, set[k]), btn('Off', () => { set[k] = false; save(); sheet('set'); }, !set[k])];
@@ -248,10 +250,10 @@ function sheet(which: typeof opened) {
 function openAll() {
   const left = Object.keys(WORLDS).filter(id => !gate(id)), one = gates[0]; let wait = 0, n = 0; const from = mode, beside = (x: number) => new THREE.Matrix4().makeRotationY(-x * .22).setPosition(x, 0, x * x * .12), xs = [1.45, -1.45, 2.9, -2.9, 4.2, -4.2].filter(x => { const e = one.spot.clone().multiply(beside(x)).elements; return gates.every(g => Math.hypot(e[12] - g.spot.elements[12], e[14] - g.spot.elements[14]) > 1.3); }), free = mode === 'screen' ? SLOTS.filter(m => gates.every(g => Math.hypot(m.elements[12] - g.spot.elements[12], m.elements[14] - g.spot.elements[14]) > 1)) : [];
   for (const id of left) { const i = n++; setTimeout(() => { if (mode !== from || gate(id) || inside) return; if (mode === 'screen') { if (free[i]) hang(id, free[i]); } else if (gates.includes(one)) { const off = beside(xs[i]), g = hang(id, one.spot.clone().multiply(off)); g.lead = one; g.off = off; } sound.rush(.25, 1.6); label(); }, wait); wait += 450; }
-  sayFor('Five doors, five worlds.', 6);
+  sayFor('Every door is open.', 6);
 }
 $('doors').onclick = () => sheet(opened === 'doors' ? null : 'doors'); $('set').onclick = () => sheet(opened === 'set' ? null : 'set'); $('done').onclick = () => sheet(null);
-$('act').onclick = () => { const g = inside ?? near; if (!g) return; show(null); sayFor(g.realm.act(clock), 5); labelled = ''; label(); };
+for (const id of ['act', 'more'] as const) $(id).onclick = () => { const g = inside ?? near; if (!g) return; show(null); sayFor(id === 'act' ? g.realm.act(clock) : g.realm.act2(clock), 5); labelled = ''; label(); };
 function choosers() { $('worlds').replaceChildren(...Object.entries(WORLDS).map(([id, w]) => { const b = el('button', w.name) as HTMLButtonElement; b.setAttribute('aria-pressed', String(id === set.first)); b.onclick = () => { set.first = id; save(); setMode('home'); choosers(); }; return b; })); }
 
 const hold = (id: string, set: (on: boolean) => void) => { const b = $(id); b.addEventListener('pointerdown', e => { b.setPointerCapture(e.pointerId); set(true); }); for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(k, () => set(false)); b.addEventListener('contextmenu', e => e.preventDefault()); };

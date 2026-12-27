@@ -1,0 +1,65 @@
+import * as THREE from 'three';
+import { NOISE, worldMat } from '../glsl';
+import type { Sound } from '../sound';
+import { Guests, Realm, join, specks, v3 } from './kit';
+
+const WALL = v3(0, 2.15, -7.3), HALF = 1.95, WIDE = 1.35;
+/** Colour and height of each artwork at p, where the wall runs from -1 to 1 upward. */
+const ART = /* glsl */`uniform int artA, artB; uniform vec3 from;
+vec4 art(vec2 p, int k, float t) { vec4 o = vec4(0);
+  if (k == 0) { vec3 q = vec3(p * 1.25, t * .05); float a = fbm(q, 4), b = fbm(q + vec3(a * 2.6, a * 1.4, 1.7), 4), c = fbm(q + vec3(b * 3.2, a * 2.2, 4.), 5); o = vec4(mix(vec3(.012, .03, .055), vec3(.6, .8, .88), smoothstep(.3, .78, c) * (.55 + .6 * b)), c); }
+  else if (k == 1) { vec3 q = vec3(p * 1.6, t * .07); float a = fbm(q, 4), c = fbm(q + vec3(a * 3., -t * .06, a), 5), v = 1. - abs(c * 2. - 1.); v = pow(v, 6.); o = vec4(vec3(.035, .008, .01) + vec3(1.2, .16, .015) * v + vec3(1., .75, .25) * pow(v, 5.), .75 - v * .5); }
+  else if (k == 2) { float h = fbm(vec3(p * 1.1, t * .06), 4), f = h * 15. - t * .12, l = abs(fract(f) - .5) * 2., w = pow(l, 9.); vec3 c = mix(vec3(1., .05, .45), vec3(.03, .75, 1.), smoothstep(.32, .62, h)); o = vec4(c * w * 1.5 + c * .035, h * .8 + w * .12); }
+  else if (k == 3) { float a = fbm(vec3(p * .8, t * .025), 4), s = sin((p.y * 1.2 + a * 3.4) * 9. + sin(p.x * 1.6 + t * .1) * 1.2), r = .5 + .5 * s; r = r * r * (3. - 2. * r); o = vec4(mix(vec3(.1, .035, .01), vec3(1., .62, .2), r * (.45 + a)), a * .6 + r * .16); }
+  else { float s = 0.; vec3 c = vec3(0); for (int i = 0; i < 5 + none; i++) { float f = float(i), y = .55 * sin(p.x * (1.1 + f * .23) + t * (.16 + f * .035) + f * 1.7) + .22 * sin(p.x * 2.7 - t * .2 + f * 2.3); float g = exp(-abs(p.y - y) * (3.2 + f)); s += g * .22; c += g * mix(vec3(.45, .1, 1.), vec3(.08, 1., .6), f / 4.) * .62; } o = vec4(c + vec3(.012, .008, .03), s); }
+  return o;
+}
+/** The new piece spreads out from where the wall was touched. */
+vec4 wall(vec2 p) { float d = length(p - from.xy) - from.z, m = smoothstep(.1, 0., d); vec4 a = vec4(0), b = vec4(0); if (m < .999) a = art(p, artA, time); if (m > .001) b = art(p, artB, time); vec4 c = mix(a, b, m); float e = exp(-d * d * 420.) * step(.001, from.z) * smoothstep(4.2, 1., from.z); c.rgb += e * vec3(.9, .95, 1.); c.a += e * .35; return c; }
+`;
+const MOODS = [[.55, .72, .8], [.95, .22, .05], [.55, .25, .7], [.8, .45, .14], [.25, .5, .75]], NAMES = ['Warp', 'Ember', 'Contour', 'Dune', 'Silk'];
+
+/** A dark hall with one wall that is alive, and the CAK3D sign on a turntable. */
+export class Gallery extends Realm {
+  id = 'gallery'; action = 'Next artwork'; tip = 'Tap the wall to change the art from that spot. Tap the CAK3D sign to spin it.';
+  private a = { value: 0 }; private b = { value: 0 }; private from = { value: v3(0, 0, 0) }; private going = false; private mood = { value: v3(...MOODS[0]) }; private sign = new THREE.Group(); private spin = 0; private hue = { value: 0 };
+  constructor(sound: Sound) {
+    super(sound); const u = { artA: this.a, artB: this.b, from: this.from, mood: this.mood, inv: this.inv, hue: this.hue }, add = <T extends THREE.Object3D>(o: T) => { o.frustumCulled = false; this.root.add(o); return o; };
+    const at = `vec3(${WALL.x.toFixed(2)}, ${WALL.y.toFixed(2)}, ${WALL.z.toFixed(2)})`, H = HALF.toFixed(2), W = WIDE.toFixed(2);
+    const LIT = /* glsl */`uniform vec3 mood; uniform mat4 inv; vec3 glowAt(vec3 p, vec3 n) { vec3 q = vec3(clamp(p.x, -${(HALF * WIDE).toFixed(2)}, ${(HALF * WIDE).toFixed(2)}), clamp(p.y, .3, 4.), ${WALL.z.toFixed(2)}), l = q - p; float d = dot(l, l); l /= sqrt(d + .001); return mood * (max(dot(n, l), 0.) * .85 + .12) * max(l.z * -1. + .12, 0.) * 5. / (2.2 + d); }
+      float slab(vec2 p, vec2 s) { vec2 e = abs(fract(p / s + .5) - .5) * s; return smoothstep(.018, .006, min(e.x, e.y)); }`;
+    // The hall: poured concrete, lit only by the art.
+    const hall = new THREE.BoxGeometry(13, 5.6, 12); hall.translate(0, 2.8, -2.4);
+    add(new THREE.Mesh(hall, worldMat(`${LIT} void main() { vec3 p = vP, n = -normalize(vN); vec3 ln = normalize(mat3(inv) * n); if (ln.y > .5) discard; vec2 s = abs(ln.x) > .5 ? p.zy : abs(ln.y) > .5 ? p.xz : p.xy; float c = .42 + .3 * fbm(p * 2.2, 5) + .12 * noise(p * 24.); float seam = slab(s + vec2(.6, .35), vec2(2.4, 1.8)); vec2 h = abs(fract(s / vec2(1.2, .9) + .25) - .5) * vec2(1.2, .9); float hole = smoothstep(.035, .02, length(h)); vec3 o = vec3(.32, .33, .35) * c * (1. - seam * .7) * (1. - hole * .75) * (glowAt(p, ln) * 1.5 + vec3(.012, .014, .018));
+      float back = abs(p.z - ${(-8.4).toFixed(2)}) < .02 ? 1. : 0.; vec2 e = max(abs(p.xy - ${at}.xy) - vec2(${(HALF * WIDE).toFixed(2)}, ${H}), 0.); o += back * mood * .5 * exp(-length(e) * 1.7) * c; gl_FragColor = vec4(show(o * 1.25), 1.); }`, u, { side: THREE.BackSide })));
+    // The art itself stands out from the wall in relief.
+    const face = new THREE.PlaneGeometry(HALF * 2 * WIDE, HALF * 2, 150, 110); const art = add(new THREE.Mesh(face, worldMat(`${ART} uniform vec3 mood; void main() { vec2 p = vP.xy / ${H}; vec4 a = wall(p); float h = a.a * 1.1; vec3 n = normalize(vN), dx = dFdx(vP), dy = dFdy(vP), z = vec3(0., 0., 1.), r1 = cross(dy, z), r2 = cross(z, dx); float det = dot(vec3(dx.xy, 0.), r1); vec3 g = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2), m = normalize(abs(det) * z - g * .8); float light = .42 + .75 * max(dot(m, normalize(vec3(-.45, .75, .6))), 0.); vec2 e = smoothstep(vec2(0.), vec2(.012), vec2(${W}, 1.) - abs(p)); gl_FragColor = vec4(show(a.rgb * light * 1.25 * min(e.x, e.y)), 1.); }`, u, { side: THREE.DoubleSide }, `precision highp float; uniform float time; varying vec3 vW, vN, vP; varying vec2 vUv;\n${NOISE}${ART} void main() { vUv = uv; vP = position; vN = normalize(mat3(modelMatrix) * normal); vec2 p = position.xy / ${H}, e = vec2(${W}, 1.) - abs(p); vec3 q = position; q.z += .06 + (wall(p).a - .25) * .62 * smoothstep(0., .12, min(e.x, e.y)); vec4 w = modelMatrix * vec4(q, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`))); art.position.copy(WALL);
+    add(new THREE.Mesh(new THREE.BoxGeometry(HALF * 2 * WIDE + .16, HALF * 2 + .16, .5).translate(WALL.x, WALL.y, WALL.z - .26), worldMat('uniform vec3 mood; void main() { gl_FragColor = vec4(show(vec3(.006) + mood * .02), 1.); }', u)));
+    // Wet floor: follow each reflection to the wall and see what is painted there.
+    add(new THREE.Mesh(new THREE.PlaneGeometry(13, 12).rotateX(-Math.PI / 2).translate(0, .001, -2.4), worldMat(`${ART} ${LIT} void main() { vec3 V = normalize(cameraPosition - vW); float d = length(cameraPosition - vW), wet = smoothstep(.36, .6, fbm(vec3(vP.xz * .7, 3.), 4)); vec2 j = (vec2(noise(vec3(vP.xz * 7., time * .18)), noise(vec3(vP.zx * 7. + 5., time * .18))) - .5) * mix(.075, .016, wet) + (vec2(noise(vP * 70.), noise(vP * 70. + 9.)) - .5) * mix(.05, .004, wet) * smoothstep(7., 1., d); vec3 n = normalize(vec3(j.x, 1., j.y)), l = mat3(inv) * reflect(-V, normalize(transpose(mat3(inv)) * n)); l.y = abs(l.y);
+      float F = (.1 + .62 * pow(1. - max(V.y, 0.), 2.5)) * mix(.55, 1., wet); vec3 o = vec3(.05, .052, .058) * (.6 + .6 * fbm(vP * 4., 4)) * (glowAt(vP, vec3(0., 1., 0.)) * 1.6 + .01) * (1. - slab(vP.xz, vec2(2.4)) * .6);
+      if (l.z < -.01) { vec3 h = vP + l * ((${(WALL.z + .15).toFixed(2)} - vP.z) / l.z); vec2 q = (h.xy - ${at}.xy) / ${H}, e = max(abs(q) - vec2(${W}, 1.), 0.); float in1 = smoothstep(.05, 0., max(e.x, e.y)); if (in1 > 0.) o += (rich > .75 ? wall(q).rgb : mood * .75) * F * in1; o += mood * F * .16 * exp(-length(e) * 2.2) * (1. - in1); } gl_FragColor = vec4(show(o * 1.25), 1.); }`, u)));
+    add(new THREE.Mesh(join([new THREE.BoxGeometry(2, .09, .5).translate(-3.6, .44, -3.4), new THREE.BoxGeometry(.09, .4, .44).translate(-4.4, .2, -3.4), new THREE.BoxGeometry(.09, .4, .44).translate(-2.8, .2, -3.4), new THREE.CylinderGeometry(1.12, 1.16, .14, 80).translate(0, .07, -3.75)]), worldMat(`${LIT} void main() { vec3 n = normalize(mat3(inv) * vN), p = vP; vec3 o = vec3(.2) * (glowAt(p, n) * 1.4 + .012); if (p.x > -1.5 && n.y < .5) o += mood * smoothstep(.02, .0, abs(p.y - .045)) * .9; gl_FragColor = vec4(show(o), 1.); }`, u)));
+
+    // CAK3D, cut from thick strokes with a neon line on both faces.
+    const arc = (x: number, y: number, rx: number, ry: number, a: number, b: number) => Array.from({ length: 15 }, (_, i) => { const t = (a + (b - a) * i / 14) * Math.PI / 180; return [x + Math.cos(t) * rx, y + Math.sin(t) * ry]; }), L: { w: number; s: number[][][] }[] = [{ w: .62, s: [arc(.31, .5, .31, .5, 52, 308)] }, { w: .72, s: [[[0, 0], [.36, 1], [.72, 0]], [[.14, .33], [.58, .33]]] }, { w: .6, s: [[[0, 0], [0, 1]], [[.58, 1], [.04, .44]], [[.2, .6], [.6, 0]]] }, { w: .58, s: [arc(.27, .755, .28, .245, 150, -90), arc(.27, .265, .31, .265, 90, -150)] }, { w: .62, s: [[[0, 0], [0, 1], ...arc(.18, .5, .44, .5, 90, -90), [0, 0]]] }];
+    const body: THREE.BufferGeometry[] = [], lines: THREE.BufferGeometry[] = [], full = L.reduce((n, l) => n + l.w + .24, -.24), K = .62; let x0 = -full / 2;
+    for (const l of L) { for (const s of l.s) { const pts = s.map(([x, y]) => new THREE.Vector2((x + x0) * K, y * K)); pts.forEach((p, i) => { body.push(new THREE.CylinderGeometry(.056, .056, .16, 14).rotateX(Math.PI / 2).translate(p.x, p.y, 0)); const q = pts[i + 1]; if (!q) return; const len = p.distanceTo(q), a = Math.atan2(q.y - p.y, q.x - p.x), mx = (p.x + q.x) / 2, my = (p.y + q.y) / 2; body.push(new THREE.BoxGeometry(len, .112, .16).rotateZ(a).translate(mx, my, 0)); for (const z of [.092, -.092]) lines.push(new THREE.CylinderGeometry(.013, .013, len + .01, 7, 1).rotateZ(a - Math.PI / 2).translate(mx, my, z)); }); } x0 += l.w + .24; }
+    const steel = new THREE.Mesh(join(body), worldMat(`${LIT} uniform float hue; void main() { vec3 n = normalize(vN), V = normalize(cameraPosition - vW), p = (inv * vec4(vW, 1.)).xyz, ln = mat3(inv) * n, r = mat3(inv) * reflect(-V, n); vec3 o = vec3(.05, .052, .06) * (glowAt(p, ln) * 1.5 + .05); o += mood * pow(max(-r.z, 0.), 5.) * .55 * (.6 + .5 * noise(r * 5. + time * .1)); o += mix(vec3(1., .1, .45), vec3(.1, .7, 1.), .5 + .5 * sin(hue + vP.x * 2.)) * smoothstep(.02, .085, abs(vP.z)) * .1; o += .1 * pow(1. - max(dot(n, V), 0.), 4.); gl_FragColor = vec4(show(o * 1.3), 1.); }`, u)), tube = new THREE.Mesh(join(lines), worldMat('uniform float hue; void main() { vec3 V = normalize(cameraPosition - vW); float f = max(dot(normalize(vN), V), 0.); vec3 c = mix(vec3(1., .08, .42), vec3(.08, .7, 1.), .5 + .5 * sin(hue + vP.x * 2.)); gl_FragColor = vec4(mix(c, vec3(1.), pow(f, 3.) * .75), 1.); }', u));
+    this.sign.add(steel, tube); this.sign.position.set(0, .42, -3.75); this.sign.scale.setScalar(.8); steel.frustumCulled = tube.frustumCulled = false; this.root.add(this.sign); add(specks(150, [11, 4.5, 10], [0, 2.3, -3], .012, .2, 7, 'vec3(.8, .88, 1.)', '.22'));
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, .6, .34, .05, -.4, .05, .02, -.4, 0, 0, .6, -.05, .02, -.4, -.34, .05, -.4, 0, 0, .6, .05, .02, -.4, 0, -.17, -.4, 0, 0, .6, 0, -.17, -.4, -.05, .02, -.4], 3)); g.computeVertexNormals();
+    this.guests = new Guests(g, 5, 'void main() { vec3 n = normalize(gl_FrontFacing ? vN : -vN); vec3 c = vInfo.x < .3 ? vec3(1., .3, .45) : vInfo.x < .6 ? vec3(.25, .7, 1.) : vec3(.95); gl_FragColor = vec4(show(c * (.3 + .55 * max(n.y * .7 + .3, 0.))), 1.); }', '', .2, .5, .15);
+  }
+  private change(x: number, y: number) { if (this.going && this.from.value.z < 1) return; this.a.value = this.b.value; this.b.value = (this.b.value + 1) % MOODS.length; this.from.value.set(x, y, .001); this.going = true; const n = [220, 262, 330, 294, 247][this.b.value]; this.sound.ping(n, .7); this.sound.ping(n * 1.5, .5, .12); this.sound.whoosh(); }
+  update(t: number, dt: number) {
+    if (this.going) { this.from.value.z += dt * 1.5; if (this.from.value.z > 4.2) { this.going = false; this.a.value = this.b.value; this.from.value.z = 0; } }
+    const m = MOODS[this.b.value], k = 1 - Math.exp(-dt * 1.6), v = this.mood.value; v.set(v.x + (m[0] - v.x) * k, v.y + (m[1] - v.y) * k, v.z + (m[2] - v.z) * k);
+    this.spin *= Math.exp(-dt * .9); this.turn += this.spin * dt; if (Math.abs(this.spin) < .4) this.turn += (Math.round(this.turn / 6.2832) * 6.2832 - this.turn) * (1 - Math.exp(-dt * 1.4)); this.sign.rotation.y = this.turn + Math.sin(t * .35) * .45; this.sign.position.y = .42 + Math.sin(t * .7) * .02; this.hue.value = t * .4 + this.turn; this.guests!.update(t);
+  }
+  private turn = 0;
+  tap(ray: THREE.Ray) {
+    if (ray.distanceSqToSegment(v3(-.8, .67, -3.75), v3(.8, .67, -3.75)) < .09) { this.spin = 9; this.sound.ping(392, .6); this.sound.ping(587, .5, .09); this.sound.ping(784, .5, .18); return; }
+    if (ray.direction.z > -.05) return; const p = ray.at((WALL.z - ray.origin.z) / ray.direction.z, v3()).sub(WALL).divideScalar(HALF); if (Math.abs(p.x) < WIDE && Math.abs(p.y) < 1) this.change(p.x, p.y);
+  }
+  act() { this.change(0, 0); return NAMES[this.b.value]; }
+}

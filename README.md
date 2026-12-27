@@ -1,11 +1,12 @@
 # CAK3D Portal
 
-A doorway you put on your floor and walk through. Put up to five in one room, each to a different world:
+A doorway you put on your floor and walk through. Put up to six in one room, each to a different world:
 
 - **Vault:** a folder of Markdown notes as a solar system. Folders are suns and planets, notes are moons and stars. Without notes of your own it shows a made-up sample.
-- **Reef:** feed the fish, light the jellyfish, call a whale.
-- **Rooftop:** a rainy city at night. Tap for fireworks or waves of light.
+- **Reef:** a sunlit kelp forest. Feed the fish, light the jellyfish, call a whale.
+- **Rooftop:** a rainy city at night. Tap for fireworks or waves of light, or jump to 2126.
 - **Crystal cave:** every crystal has its own note.
+- **Gallery:** a living wall that changes from the spot you tap, and the CAK3D sign to walk around.
 - **Winter forest:** shake snow off the trees, stir the fire, switch between northern lights and sunrise.
 
 Small creatures from each world come out into your room. **Doors** adds, moves and removes doors. **Settings** has sound, speed of time, visitors, door frames and detail.

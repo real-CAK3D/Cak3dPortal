@@ -2,7 +2,7 @@
 type Bed = { kind: BiquadFilterType; f: number; q: number; loud: number; sway: number; tones?: number[] };
 const BEDS: Record<string, Bed> = {
   space: { kind: 'lowpass', f: 90, q: 1, loud: .5, sway: .1, tones: [55, 55.4, 82.5, 110.3] }, reef: { kind: 'lowpass', f: 260, q: 2, loud: .8, sway: .5 },
-  city: { kind: 'highpass', f: 1900, q: .4, loud: .13, sway: .06, tones: [58, 87.2] }, cave: { kind: 'bandpass', f: 210, q: 3, loud: .4, sway: .3, tones: [98, 147.2] }, forest: { kind: 'bandpass', f: 420, q: 1.1, loud: .34, sway: .7 },
+  city: { kind: 'highpass', f: 1900, q: .4, loud: .13, sway: .06, tones: [58, 87.2] }, cave: { kind: 'bandpass', f: 210, q: 3, loud: .4, sway: .3, tones: [98, 147.2] }, gallery: { kind: 'lowpass', f: 140, q: 1, loud: .4, sway: .3, tones: [65.4, 98, 130.8] }, forest: { kind: 'bandpass', f: 420, q: 1.1, loud: .34, sway: .7 },
 };
 export class Sound {
   private c?: AudioContext; private main!: GainNode; private hall!: ConvolverNode; private air!: AudioBuffer; private beds: Record<string, GainNode> = {}; private vol = .8;
