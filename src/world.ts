@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { NOISE, shared, worldMat } from './glsl';
+import { NOISE, worldMat } from './glsl';
 
 /** The place behind the door: sky, glass floor and dust. The solar system itself is in vault.ts. */
 export class World {
@@ -7,7 +7,6 @@ export class World {
   root = new THREE.Group();
   sky: THREE.CubeTexture;
   constructor(private r: THREE.WebGLRenderer) { this.scene.add(this.root); this.root.matrixAutoUpdate = false; this.sky = this.makeSky(); this.makeFloor(); this.makeDust(); }
-  update(t: number) { shared.time.value = t; this.root.updateMatrixWorld(true); }
 
   private makeSky() {
     const t = new THREE.WebGLCubeRenderTarget(1024, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }), s = new THREE.Scene();
