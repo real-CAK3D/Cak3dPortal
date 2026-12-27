@@ -1,0 +1,9 @@
+// Your real vault, if the private server is running. Prints counts only. Its pictures stay in .private.
+import { open } from './start.mjs';
+const { p, check, done, state, go } = await open({ width: 880, height: 820 }, null, ''); const shot = n => p.screenshot({ path: `.private/${n}.png` });
+if (!await p.evaluate(() => portal.src.real)) { console.log('SKIP no private server here'); process.exit(0); }
+console.log(await p.evaluate(() => portal.vault.model.noteCount), 'notes'); await p.click('#screen'); await p.waitForTimeout(1900); await shot('door'); await go(.1, .3); await go(.1, -1.9); check('inside', (await state()).inside); await p.evaluate(() => portal.look(0, -.02)); await p.waitForTimeout(400); await shot('inside');
+await p.evaluate(() => { const v = portal.vault; portal.choose(v.model.bodies.filter(b => b.kind === 'planet').sort((a, b) => b.r - a.r)[3]); }); await p.waitForFunction(() => !/^Opening/.test(document.getElementById('text').textContent), null, { timeout: 9000 }).catch(() => {});
+check('a real note opens', await p.evaluate(() => { const t = document.getElementById('text').textContent; return t.length > 20 && !/^(Opening|Couldn)/.test(t); })); await p.click('#bring'); await p.waitForTimeout(1900); await shot('project');
+await p.click('#shut'); await p.click('#out'); await p.waitForTimeout(1900); await shot('small'); await go(.1, -.3); await p.evaluate(() => portal.look(0, 0)); check('it came out to the room', await p.evaluate(() => portal.vault.out) && !(await state()).inside); await p.click('#size'); await p.waitForTimeout(1900); await shot('room');
+const fps = await p.evaluate(() => new Promise(d => { let n = 0; const s = performance.now(); (function f() { n++; performance.now() - s > 1500 ? d(n / 1.5) : requestAnimationFrame(f); })(); })); check('smooth on this PC', fps > 45, fps.toFixed(0) + ' pictures a second'); await done();

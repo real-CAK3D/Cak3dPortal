@@ -1,0 +1,10 @@
+import { open } from './start.mjs';
+const { p, check, done, state, go, shot } = await open({ width: 1280, height: 800 });
+await shot('home'); await p.click('#screen'); await p.waitForTimeout(700); await shot('tearing'); await p.waitForTimeout(1400); await shot('door');
+check('starts in the room', !(await state()).inside);
+await go(1.6, .5); await go(1.6, -2.5); check('walking around the door does not enter', !(await state()).inside);
+await p.evaluate(() => portal.look(Math.PI * .8, -.05)); await p.waitForTimeout(150); await shot('behind');
+await go(1.6, .5); await go(.1, .3); await p.evaluate(() => portal.look(-.1, 0)); await go(.1, -1.0); await shot('threshold');
+await go(.1, -1.2); await go(.1, -1.6); check('walking through enters, even stopping right in the doorway', (await state()).inside);
+await go(.1, -.6); check('walking back leaves', !(await state()).inside);
+await done();
